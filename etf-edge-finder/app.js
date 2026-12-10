@@ -48,8 +48,40 @@ function initMigration(){/* No hard-coded trades; preserved legacy records are r
 initMigration();
 applyCorporateActionState();
 const pairOptions=PAIRS.map(p=>`<option value="${p.e}">${p.e} / ${p.u} (${p.L}x)</option>`).join('');['tp','adjPair','snapPair'].forEach(x=>$(x).innerHTML=pairOptions);
-function eligibleAdjustmentPairs(action=$('adjAction').value){const positions=ETFData.replay(journal.data);return PAIRS.filter(p=>{const v=positions[p.e];if(!v)return false;if(['cost','income'].includes(action))return true;if(action==='long_sell')return v.longQty>0;if(action==='short_cover')return v.shortQty>0;return v.longQty>0||v.shortQty>0;});}
-function refreshAdjustmentOptions(){const field=$('adjPair'),old=field.value,options=eligibleAdjustmentPairs();field.innerHTML=options.map(p=>`<option value="${p.e}">${p.e} / ${p.u} (${p.L}x)</option>`).join('');if(options.some(p=>p.e===old))field.value=old;field.disabled=!options.length;const notice=$('adjOpenOnlyNotice');if(notice)notice.textContent=options.length?'Only eligible recorded positions are shown for this action.':'No eligible recorded positions. Open a paired entry first.';}
+function eligibleAdjustmentPairs(action=$('adjAction').value){
+  const positions=ETFData.replay(journal.data);
+  // A pair stays selectable until BOTH legs are closed, regardless of the selected action.
+  return PAIRS.filter(p=>{
+    const v=positions[p.e];
+    return !!v&&(['cost','income'].includes(action)||v.longQty>0||v.shortQty>0);
+  });
+}
+function refreshAdjustmentOptions(){
+  const field=$('adjPair'),old=field.value,positions=ETFData.replay(journal.data),options=eligibleAdjustmentPairs();
+  field.innerHTML=options.map(p=>{
+    const v=positions[p.e];
+    const remaining=v.longQty>0&&v.shortQty>0?'Both legs open':v.longQty>0?'Long '+v.longQty.toLocaleString()+' '+p.u+' remains':v.shortQty>0?'Short '+v.shortQty.toLocaleString()+' '+p.e+' remains':'Closed pair — costs only';
+    return `<option value="${p.e}">${p.e} / ${p.u} (${p.L}x) — ${remaining}</option>`;
+  }).join('');
+  if(options.some(p=>p.e===old))field.value=old;
+  field.disabled=!options.length;
+  const notice=$('adjOpenOnlyNotice'),p=PAIRS.find(p=>p.e===field.value),v=p&&positions[p.e],action=$('adjAction').value;
+  if(!notice)return;
+  if(!v){notice.textContent='No recorded positions available for this action.';return;}
+  if(!v.shortQty&&v.longQty>0)notice.textContent=`${p.e} short is already covered. ${v.longQty.toLocaleString()} ${p.u} shares remain; select Sell long to complete the exit.`;
+  else if(!v.longQty&&v.shortQty>0)notice.textContent=`${p.u} long is already sold. ${v.shortQty.toLocaleString()} ${p.e} short shares remain; select Cover short to complete the exit.`;
+  else if(!v.longQty&&!v.shortQty)notice.textContent='Both legs are closed; this pair is shown only for cost or income records.';
+  else notice.textContent=`Open position: long ${v.longQty.toLocaleString()} ${p.u}, short ${v.shortQty.toLocaleString()} ${p.e}. Select the action for the leg you traded.`;
+}
+function adjPairChanged(){
+  const p=ETFData.replay(journal.data)[$('adjPair').value];
+  if(!p){refreshAdjustmentOptions();return;}
+  const action=$('adjAction').value;
+  // When only one leg remains, selecting the pair should suggest the only remaining exit.
+  if(action==='short_cover'&&p.shortQty<=0&&p.longQty>0)$('adjAction').value='long_sell';
+  else if(action==='long_sell'&&p.longQty<=0&&p.shortQty>0)$('adjAction').value='short_cover';
+  adjActionChanged();
+}
 
 const settingKeys={target:'etfEdgeTargetLong',base:'etfEdgeBaseFunding',spread:'etfEdgeFundingSpread',fee:'etfEdgeFeeAllowance',buffer:'etfEdgeCostBuffer',band:'etfEdgeRebalanceThreshold',closeWindow:'etfEdgeCloseWindow',emergencyBand:'etfEdgeEmergencyBand'};
 Object.keys(settingKeys).forEach(k=>{$(k).value=journal.data.settings[k]??ETFData.DEFAULTS[k];$(k).onchange=async()=>{let d=draft();d.settings[k]=$(k).value;if(!await saveState(d,'Changed '+k+' setting'))$(k).value=journal.data.settings[k];calcAll();renderAll()}});
@@ -100,7 +132,24 @@ function clearTradeForm(){editingTradeId=null;['tls','tlf','tss','tsf'].forEach(
 function editTrade(tid){let t=trades.find(x=>x.id===tid);if(!t)return;let ca=actionsFor(t.e).find(a=>now()>=a.effectiveTs&&((Number.isFinite(+t.openedTs)?+t.openedTs:Date.parse((t.openedAt||'1970-01-01')+'T00:00:00Z'))<a.effectiveTs));if(ca&&!confirm(`This is a pre-split historical ${t.e} lot. The tracker already adjusts it for the ${ca.label}. Edit only if the ORIGINAL fill was entered incorrectly. Continue?`))return;editingTradeId=tid;$('tp').value=t.e;$('tls').value=t.longShares;$('tlf').value=t.longFill;$('tss').value=t.shortShares;$('tsf').value=t.shortFill;$('tradeSaveBtn').textContent='Update This Lot';window.scrollTo({top:$('tp').getBoundingClientRect().top+window.scrollY-100,behavior:'smooth'})}
 async function deleteTrade(tid){let d=draft(),t=d.trades.find(x=>x.id===tid);if(!t)return;if(!confirm('Archive this entry lot? It stays recoverable. If later exits depend on it, the change will be blocked.'))return;d.archive.push({id:id(),kind:'trade',record:t,archivedAt:now()});d.trades=d.trades.filter(x=>x.id!==tid);await saveState(d,'Archived entry lot');}
 function adjActionChanged(){let c=['cost','income'].includes($('adjAction').value);$('adjSharesLabel').textContent=c?'Amount $':'Shares';$('adjPriceLabel').textContent=c?'Not used':'Fill price';$('adjPrice').disabled=c;$('costCategory').hidden=!c;refreshAdjustmentOptions();}
-async function saveAdjustment(){let e=$('adjPair').value,a=$('adjAction').value;if(!eligibleAdjustmentPairs(a).some(p=>p.e===e))return alert('Select an eligible recorded position for this action.');let note=$('adjNote').value.trim(),d=draft(),ts=$('adjustWhen').value?new Date($('adjustWhen').value).getTime():now(),x={id:id(),e,action:a,ts,note};if(['cost','income'].includes(a)){x.cost=+$('adjShares').value;x.category=$('costCategory').value;}else{x.shares=+$('adjShares').value;x.price=+$('adjPrice').value;}d.adjustments.push(x);if(await saveState(d,'Recorded '+a.replace('_',' ')+' for '+e)){['adjShares','adjPrice','adjNote','adjustWhen'].forEach(k=>$(k).value='');}}
+async function saveAdjustment(){
+  let e=$('adjPair').value,a=$('adjAction').value;
+  if(!eligibleAdjustmentPairs(a).some(p=>p.e===e))return alert('Select a recorded position.');
+  const current=ETFData.replay(journal.data)[e],pair=PAIRS.find(p=>p.e===e);
+  if(a==='short_cover'&&current.shortQty<=0)return alert(`No ${e} short shares remain. Choose Sell long to record your ${pair.u} sale.`);
+  if(a==='long_sell'&&current.longQty<=0)return alert(`No ${pair.u} long shares remain. Choose Cover short to record your ${e} cover.`);
+  let note=$('adjNote').value.trim(),d=draft(),ts=$('adjustWhen').value?new Date($('adjustWhen').value).getTime():now(),x={id:id(),e,action:a,ts,note};
+  if(['cost','income'].includes(a)){
+    x.cost=+$('adjShares').value;x.category=$('costCategory').value;
+  }else{
+    x.shares=+$('adjShares').value;x.price=+$('adjPrice').value;
+    if(!Number.isFinite(x.shares)||x.shares<=0||!Number.isFinite(x.price)||x.price<=0)return alert('Enter a positive share quantity and actual fill price.');
+    if(a==='short_cover'&&x.shares>current.shortQty+1e-8)return alert(`Only ${current.shortQty.toLocaleString()} ${e} shares remain short.`);
+    if(a==='long_sell'&&x.shares>current.longQty+1e-8)return alert(`Only ${current.longQty.toLocaleString()} ${pair.u} shares remain long.`);
+  }
+  d.adjustments.push(x);
+  if(await saveState(d,'Recorded '+a.replace('_',' ')+' for '+e))['adjShares','adjPrice','adjNote','adjustWhen'].forEach(k=>$(k).value='');
+}
 
 async function deleteAdjustment(aid){let d=draft(),a=d.adjustments.find(x=>x.id===aid);if(!a||!confirm('Archive this journal item? You can recover it below.'))return;d.archive.push({id:id(),kind:'adjustment',record:a,archivedAt:now()});d.adjustments=d.adjustments.filter(x=>x.id!==aid);await saveState(d,'Archived journal item');}
 function renderJournal(){if(!trades.length)$('lots').innerHTML='<tr><td colspan="7" class="muted">No entry lots.</td></tr>';else $('lots').innerHTML=[...trades].sort((a,b)=>(+a.openedTs||Date.parse((a.openedAt||'1970-01-01')+'T00:00:00Z'))-(+b.openedTs||Date.parse((b.openedAt||'1970-01-01')+'T00:00:00Z'))).map(t=>{let enL=t.longShares*t.longFill,enS=t.shortShares*t.shortFill,ratio=enL?enS*t.L/enL*100:NaN,when=Number.isFinite(+t.openedTs)?fmtET(+t.openedTs):(t.openedAt||'—'),ctx=t.borrowAtEntry!=null&&Number.isFinite(+t.borrowAtEntry)?`${pct(+t.borrowAtEntry,2)} borrow${t.availAtEntry!=null&&Number.isFinite(+t.availAtEntry)?` • ${(+t.availAtEntry).toLocaleString()} avail.`:''}`:'Not captured';return`<tr><td><b>${t.e}/${t.u}</b>${actionsFor(t.e).some(a=>(Number.isFinite(+t.openedTs)?+t.openedTs:Date.parse((t.openedAt||'1970-01-01')+'T00:00:00Z'))<a.effectiveTs)?'<div class="tiny warn">Pre-split historical fill — current position is adjusted automatically after the effective date.</div>':''}</td><td>${when}</td><td>${t.longShares} ${t.u} @ ${money(+t.longFill,3)}</td><td>${t.shortShares} ${t.e} @ ${money(+t.shortFill,3)}</td><td>${pct(ratio)}</td><td>${ctx}</td><td><button class="secondary" onclick="editTrade('${t.id}')">Edit</button> <button class="dangerBtn" onclick="deleteTrade('${t.id}')">Archive</button></td></tr>`}).join('');let names={short_cover:'Cover short',short_add:'Add short',long_buy:'Buy long',long_sell:'Sell long',cost:'Cost / fee',income:'Income / dividend'},auto=CORPORATE_ACTIONS.filter(a=>now()>=a.effectiveTs&&actionRelevantToHistory(a)).map(a=>({id:'auto_'+a.id,e:a.e,ts:a.effectiveTs,action:'corp',note:`Automatic ${a.label}. Original fills are preserved; current share quantity and basis are split-adjusted for calculations.`,corp:a})),items=[...adjustments,...auto].sort((a,b)=>b.ts-a.ts);if(!items.length)$('adjustments').innerHTML='<tr><td colspan="7" class="muted">No rebalances, costs, or corporate actions recorded.</td></tr>';else $('adjustments').innerHTML=items.map(a=>a.action==='corp'?`<tr><td><b>${a.e}</b></td><td>${a.corp.date}</td><td>Automatic reverse split</td><td>${a.corp.numerator}-for-${a.corp.denominator}</td><td>Basis ×${(a.corp.denominator/a.corp.numerator).toFixed(0)}</td><td>${a.note}</td><td><span class="tiny muted">automatic</span></td></tr>`:`<tr><td><b>${a.e}</b></td><td>${fmtET(a.ts)}</td><td>${esc(names[a.action]||a.action)}</td><td>${['cost','income'].includes(a.action)?money(+a.cost):(+a.shares).toLocaleString()+' shares'}</td><td>${['cost','income'].includes(a.action)?'—':money(+a.price,3)}</td><td>${esc(a.note||'—')}</td><td><button class="dangerBtn" onclick="deleteAdjustment('${a.id}')">Archive</button></td></tr>`).join('')}
@@ -181,6 +230,7 @@ async function run(){
 function downloadBackup(){downloadJSON({...draft(),exportedAt:new Date().toISOString()},'etf-edge-backup-'+etDate()+'.json');$('saveStatus').textContent='Backup download requested. Keep the file outside this browser.';}
 async function restoreBackup(file){if(!file)return;try{if(file.size>2000000)throw Error('Backup is too large.');const incoming=ETFData.validate(JSON.parse(await file.text())),next=ETFData.merge(draft(),incoming),added=next.trades.length+next.adjustments.length-trades.length-adjustments.length;if(!confirm('Merge '+added+' new journal records from this backup? Existing records and newer inputs stay unchanged. Conflicts stop the import.'))return;await saveState(next,'Merged backup');}catch(e){alert('Import cancelled: '+e.message);}finally{$('restoreFile').value='';}}
 
+$('adjPair').addEventListener('change',adjPairChanged);
 adjActionChanged();renderAll();if(!journal.error)run();
 
 function downloadJSON(data,name){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
