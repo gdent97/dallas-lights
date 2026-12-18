@@ -475,6 +475,25 @@ From Preston Hollow and Highland Park to Westlake, Southlake, Frisco, Prosper, L
     areasServed: ['Fort Worth', 'Arlington', 'Keller', 'Southlake', 'Colleyville', 'Grapevine'],
     featured: false,
   },
+  {
+    id: '25',
+    slug: 'safe-plug-electric',
+    name: 'Safe Plug Electric',
+    tier: 'free',
+    category: ['electricians', 'residential', 'commercial', 'outdoor'],
+    // Submitted via /submit (Dec 2026) by a listing service using a throwaway email.
+    // Phone and email below come from the company's own site; owner is master electrician Rudy Jimenez.
+    phone: '(214) 380-0034',
+    email: 'safeplugelectric@gmail.com',
+    website: 'https://safeplugelectric.com/',
+    city: 'Garland',
+    state: 'TX',
+    zip: '75040',
+    description: 'Licensed Garland electrical contractor handling recessed and general lighting, outdoor and landscape lighting, and commercial lighting, plus ceiling fans, panel upgrades, and EV chargers.',
+    services: ['Recessed Lighting', 'Lighting Installation', 'Outdoor & Landscape Lighting', 'Commercial Lighting', 'Ceiling Fans', 'Electrical Panel Upgrades', 'EV Charger Installation', 'Electrical Troubleshooting'],
+    areasServed: ['Garland', 'Dallas', 'Plano', 'McKinney', 'Richardson', 'Rowlett'],
+    featured: false,
+  },
 ]
 
 export function getListingBySlug(slug: string): Listing | undefined {
