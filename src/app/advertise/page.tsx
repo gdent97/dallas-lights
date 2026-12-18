@@ -118,13 +118,10 @@ export default function AdvertisePage() {
       <div className="max-w-3xl mx-auto mb-12 bg-gray-900 text-white rounded-2xl p-6 md:p-8">
         <h2 className="text-xl font-bold mb-2">See a Featured placement in action</h2>
         <p className="text-sm text-gray-300 mb-5">
-          These live partner profiles show the photos, service details, quote form, and prominent placement included with Featured.
+          This live partner profile shows the photos, service details, quote form, and prominent placement included with Featured.
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
-          <Link href="/company/landmark-design-co" className="bg-brand-500 hover:bg-brand-600 text-white font-semibold px-5 py-2.5 rounded-lg text-sm text-center transition-colors">
-            View Landmark Design Co.
-          </Link>
-          <Link href="/company/nightsculptures" className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-5 py-2.5 rounded-lg text-sm text-center transition-colors">
+          <Link href="/company/nightsculptures" className="bg-brand-500 hover:bg-brand-600 text-white font-semibold px-5 py-2.5 rounded-lg text-sm text-center transition-colors">
             View NightSculptures
           </Link>
         </div>
