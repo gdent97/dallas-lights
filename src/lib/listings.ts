@@ -476,6 +476,25 @@ Serving Fort Worth, Dallas, and communities across the metroplex, the team focus
     areasServed: ['Garland', 'Dallas', 'Plano', 'McKinney', 'Richardson', 'Rowlett'],
     featured: false,
   },
+  {
+    id: '26',
+    slug: 'home-theater-gallery',
+    name: 'Home Theater Gallery',
+    tier: 'free',
+    category: ['smart-home'],
+    // Submitted via /submit (Dec 2026); phone, email, address and services match their own site.
+    phone: '(972) 956-0000',
+    email: 'sales@htgweb.com',
+    website: 'https://www.thehometheatergallery.com/',
+    address: '1406 Halsey Way, Suite 146',
+    city: 'Carrollton',
+    state: 'TX',
+    zip: '75007',
+    description: 'Home Theater Gallery designs and installs smart lighting controls for homes across Dallas–Fort Worth, integrating Lutron lighting scenes with motorized shades and compatible Control4 home automation.',
+    services: ['Lutron Lighting Control', 'Lighting Scenes & Keypads', 'Motorized Shades', 'Control4 Home Automation', 'Home Theaters', 'Whole-House Audio', 'Outdoor Entertainment', 'Networking & Wi-Fi'],
+    areasServed: ['Dallas', 'Frisco', 'Plano', 'Southlake', 'Prosper', 'Celina', 'Westlake', 'Highland Park'],
+    featured: false,
+  },
 ]
 
 export function getListingBySlug(slug: string): Listing | undefined {
